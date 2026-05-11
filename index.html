@@ -1,339 +1,926 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>BP Analyzer (Validated Systolic)</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
-  <style>
-    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 20px; }
-    h1 { margin: 0 0 8px; font-size: 20px; }
-    .grid { display: grid; gap: 16px; }
-    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; }
-    textarea { width: 100%; min-height: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .btn { padding: 8px 12px; border-radius: 6px; border: 1px solid #0369a1; background: #0284c7; color: #fff; cursor: pointer; }
-    .btn.secondary { background: #fff; color: #0369a1; }
-    .small { font-size: 12px; color: #64748b; }
-    .warn { color: #b45309; }
-    .ok { color: #065f46; }
-    table { border-collapse: collapse; width: 100%; }
-    th, td { border-bottom: 1px solid #eee; padding: 6px 8px; text-align: left; font-variant-numeric: tabular-nums; }
-    .chart { width: 100%; height: 380px; }
-    .errlist { margin: 6px 0 0; color: #b91c1c; }
-    .errlist li { margin-left: 18px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blood Pressure Log &amp; Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy: #1a2e44;
+    --teal: #0d8f80;
+    --teal-light: #14b8a6;
+    --teal-dim: #0d8f8022;
+    --gold: #d4a017;
+    --bg: #f0f4f8;
+    --card: #ffffff;
+    --border: #d1dbe6;
+    --text: #1a2e44;
+    --muted: #64748b;
+    --danger: #dc2626;
+    --warn: #d97706;
+    --success: #059669;
+    --am: #2563eb;
+    --noon: #d97706;
+    --pm: #7c3aed;
+    --radius: 10px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, var(--navy) 0%, #0a4a60 100%);
+    color: white;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    box-shadow: 0 3px 16px rgba(0,0,0,0.25);
+  }
+  header svg { flex-shrink: 0; }
+  header h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.01em; }
+  header p { font-size: 0.85rem; opacity: 0.7; margin-top: 2px; }
+
+  .tabs {
+    display: flex;
+    background: var(--navy);
+    padding: 0 32px;
+    gap: 2px;
+  }
+  .tab {
+    padding: 11px 20px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: rgba(255,255,255,0.55);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    font-family: inherit;
+  }
+  .tab:hover { color: rgba(255,255,255,0.85); }
+  .tab.active { color: var(--teal-light); border-bottom-color: var(--teal-light); }
+
+  .content { display: none; padding: 28px 32px; max-width: 1100px; margin: 0 auto; }
+  .content.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Entry form */
+  .entry-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .field label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .field label .dot-am { background: var(--am); }
+  .field label .dot-noon { background: var(--noon); }
+  .field label .dot-pm { background: var(--pm); }
+
+  .field textarea {
+    width: 100%;
+    padding: 10px 13px;
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    font-size: 1.05rem;
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+    background: #f8fafc;
+    transition: border-color 0.15s;
+    outline: none;
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.5;
+  }
+  .field textarea:focus { border-color: var(--teal); background: white; }
+  .field textarea.invalid { border-color: var(--danger); background: #fef2f2; }
+  .preview-chips {
+    display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; min-height: 24px;
+  }
+  .chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-weight: 500;
+  }
+  .chip-ok { background: #e0f2fe; color: #0369a1; }
+  .chip-bad { background: #fee2e2; color: var(--danger); }
+
+  .btn {
+    padding: 10px 22px;
+    border-radius: 7px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: var(--teal); color: white; }
+  .btn-primary:hover { background: #0a7b6e; }
+  .btn-danger { background: #fee2e2; color: var(--danger); }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-sm { padding: 5px 12px; font-size: 0.8rem; border-radius: 5px; }
+
+
+  /* Data table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th {
+    background: #f1f5f9;
+    padding: 9px 12px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.78rem;
+    color: var(--muted);
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+  td { padding: 8px 12px; border-bottom: 1px solid #eef2f7; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+  .mono { font-family: 'DM Mono', monospace; }
+  td.am-val { color: var(--am); font-weight: 500; }
+  td.noon-val { color: var(--noon); font-weight: 500; }
+  td.pm-val { color: var(--pm); font-weight: 500; }
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  /* Stats cards */
+  .stat-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; }
+  .stat-card {
+    border-radius: 8px;
+    padding: 16px;
+    border: 1.5px solid var(--border);
+  }
+  .stat-card h3 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .stat-card .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .stat-card .row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .stat-card .lbl { color: var(--muted); font-size: 0.82rem; }
+  .stat-card .val { font-family: 'DM Mono', monospace; font-size: 0.92rem; font-weight: 500; }
+
+  /* Test results */
+  .test-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 16px;
+    border-radius: 7px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    margin-bottom: 9px;
+    font-size: 0.9rem;
+  }
+  .test-label { font-weight: 600; }
+  .test-vals { color: var(--muted); font-size: 0.82rem; font-family: 'DM Mono', monospace; }
+  .badge {
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-sig { background: #fef3c7; color: #92400e; }
+  .badge-ns { background: #f0fdf4; color: #166534; }
+  .badge-na { background: #f1f5f9; color: var(--muted); }
+
+  .research-box {
+    background: linear-gradient(135deg, #f0fdf8, #e6f7f5);
+    border: 1.5px solid #a7f3d0;
+    border-radius: 9px;
+    padding: 18px 22px;
+  }
+  .research-box .big-num {
+    font-size: 2.4rem;
+    font-weight: 700;
+    font-family: 'DM Mono', monospace;
+    color: var(--teal);
+    line-height: 1;
+  }
+  .research-box .ci { font-size: 0.95rem; color: var(--muted); margin-top: 4px; }
+  .research-meta { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-top: 14px; }
+  .research-meta .item { text-align: center; }
+  .research-meta .item .v { font-family: 'DM Mono', monospace; font-size: 1.1rem; font-weight: 600; }
+  .research-meta .item .l { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+  /* EMR */
+  .emr-box {
+    background: #f8fafc;
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    color: var(--text);
+    user-select: all;
+  }
+  .copy-row { display: flex; justify-content: flex-end; margin-bottom: 8px; gap: 8px; }
+  .copy-hint { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+
+  /* Charts */
+  .chart-wrap { position: relative; height: 320px; }
+
+  /* Percent bar */
+  .pct-bar-bg { background: #e2e8f0; border-radius: 99px; height: 8px; flex: 1; overflow: hidden; }
+  .pct-bar-fg { height: 100%; border-radius: 99px; background: var(--teal); transition: width 0.4s; }
+  .pct-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+
+  @media (max-width: 680px) {
+    header { padding: 16px; }
+    .content { padding: 18px 16px; }
+    .tabs { padding: 0 16px; }
+    .entry-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: 1fr; }
+    .research-meta { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
 </head>
 <body>
-  <h1>BP Analyzer (Systolic, validated 70–250 mmHg)</h1>
+
+<header>
+  <svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect width="38" height="38" rx="9" fill="rgba(255,255,255,0.12)"/>
+    <path d="M19 7C13 7 8 12 8 18c0 4.5 2.5 8.5 6 10.5L19 31l5-2.5C27.5 26.5 30 22.5 30 18c0-6-5-11-11-11z" fill="#14b8a6" opacity="0.9"/>
+    <rect x="17" y="13" width="4" height="10" rx="2" fill="white"/>
+    <rect x="14" y="16" width="10" height="4" rx="2" fill="white"/>
+  </svg>
+  <div>
+    <h1>Blood Pressure Log &amp; Analyzer</h1>
+    <p>Track · Analyze · Report &nbsp;|&nbsp; Systolic readings (SBP)</p>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" onclick="switchTab('entry')">📋 Data Entry</button>
+  <button class="tab" onclick="switchTab('stats')">📊 Statistics</button>
+  <button class="tab" onclick="switchTab('charts')">📈 Charts</button>
+  <button class="tab" onclick="switchTab('emr')">📝 EMR Note</button>
+</nav>
+
+<!-- ═══════════════════ DATA ENTRY TAB ═══════════════════ -->
+<div id="tab-entry" class="content active">
   <div class="card">
-    <p class="small">Enter integers 70–250, separated by commas or spaces. Empty sections are allowed. Invalid tokens are reported and excluded from analysis.</p>
-    <div class="row">
-      <div>
-        <label><strong>Morning readings</strong></label>
-        <textarea id="txtMorning" placeholder="e.g., 126, 128 131 124"></textarea>
-        <ul id="errMorning" class="errlist"></ul>
+    <div class="card-title">Bulk Entry — paste or type multiple readings, separated by spaces or commas</div>
+    <div class="entry-grid">
+      <div class="field">
+        <label><span style="background:var(--am);border-radius:50%;width:10px;height:10px;display:inline-block;margin-right:6px;vertical-align:middle"></span>Morning SBP</label>
+        <textarea id="in-am" placeholder="128 135 142&#10;or: 128, 135, 142" oninput="previewChips('am')"></textarea>
+        <div class="preview-chips" id="chips-am"></div>
       </div>
-      <div>
-        <label><strong>Afternoon readings</strong></label>
-        <textarea id="txtAfternoon" placeholder="e.g., 130, 132, 129"></textarea>
-        <ul id="errAfternoon" class="errlist"></ul>
+      <div class="field">
+        <label><span style="background:var(--noon);border-radius:50%;width:10px;height:10px;display:inline-block;margin-right:6px;vertical-align:middle"></span>Afternoon SBP</label>
+        <textarea id="in-noon" placeholder="130 128 140&#10;or: 130, 128, 140" oninput="previewChips('noon')"></textarea>
+        <div class="preview-chips" id="chips-noon"></div>
       </div>
-      <div>
-        <label><strong>Evening readings</strong></label>
-        <textarea id="txtEvening" placeholder="e.g., 122 120 118 125"></textarea>
-        <ul id="errEvening" class="errlist"></ul>
+      <div class="field">
+        <label><span style="background:var(--pm);border-radius:50%;width:10px;height:10px;display:inline-block;margin-right:6px;vertical-align:middle"></span>Evening SBP</label>
+        <textarea id="in-pm" placeholder="125 132 138&#10;or: 125, 132, 138" oninput="previewChips('pm')"></textarea>
+        <div class="preview-chips" id="chips-pm"></div>
       </div>
     </div>
-    <div class="row">
-      <div>
-        <label><strong>Optional timestamps</strong> (same total count as values; comma/space‑separated). Leave empty to use index order.</label>
-        <textarea id="txtTimestamps" placeholder="2025-08-01T08:00 2025-08-01T12:00 2025-08-01T19:00 ..."></textarea>
-      </div>
+    <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="addReadings()">Add Readings</button>
+      <span id="entry-status" style="font-size:0.82rem;color:var(--muted)"></span>
     </div>
-    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <button id="btnAnalyze" class="btn">Analyze</button>
-      <button id="btnSample" class="btn secondary">Load Sample</button>
-      <span id="status" class="small"></span>
+    <p style="font-size:0.78rem;color:var(--muted);margin-top:10px">
+      Each column is matched by position (1st morning ↔ 1st afternoon ↔ 1st evening). Columns can have different counts — shorter lists leave those slots blank. Values must be 90–220 mmHg; invalid tokens shown in red and skipped.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="justify-content:space-between;display:flex;align-items:center">
+      <span>Recorded Readings</span>
+      <button class="btn btn-danger btn-sm" onclick="clearAll()">Clear All</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th style="color:var(--am)">Morning SBP</th>
+            <th style="color:var(--noon)">Afternoon SBP</th>
+            <th style="color:var(--pm)">Evening SBP</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="readings-body">
+          <tr><td colspan="5"><div class="empty-state">No readings yet — add your first one above.</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="row-count" style="font-size:0.8rem;color:var(--muted);margin-top:10px;text-align:right"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════ STATS TAB ═══════════════════ -->
+<div id="tab-stats" class="content">
+  <div class="card">
+    <div class="card-title">Summary by Time Period</div>
+    <div class="stat-grid" id="stat-grid">
+      <div class="empty-state" style="grid-column:1/-1">No data yet.</div>
     </div>
   </div>
 
   <div class="card">
-    <h3>Summary statistics</h3>
-    <div id="summaryTable"></div>
+    <div class="card-title">Pairwise Comparison — Welch's t-test (Bonferroni α = 0.0167)</div>
+    <div id="test-results"><div class="empty-state">No data yet.</div></div>
+    <p style="font-size:0.78rem;color:var(--muted);margin-top:8px">Bonferroni correction: significance threshold = 0.05 ÷ 3 comparisons = <strong>p &lt; 0.0167</strong></p>
   </div>
 
   <div class="card">
-    <h3>Pairwise t‑tests (Bonferroni)</h3>
-    <div id="ttestTable"></div>
-    <p class="small">Welch’s two‑sample t‑tests; p values adjusted as p×m; significance judged at α/m or using adjusted p against 0.05. This is standard Bonferroni practice for multiple comparisons[11][1].</p>
+    <div class="card-title">Overall Distribution</div>
+    <div id="pct-above" class="empty-state">No data yet.</div>
   </div>
 
   <div class="card">
-    <h3>Box and whisker</h3>
-    <div id="boxPlot" class="chart"></div>
-    <p class="small">Box plots rendered via Plotly box trace[10].</p>
+    <div class="card-title">Research Statistics (95% Confidence Interval)</div>
+    <div id="research-stats"><div class="empty-state">No data yet.</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════ CHARTS TAB ═══════════════════ -->
+<div id="tab-charts" class="content">
+  <div class="card">
+    <div class="card-title">SBP Over Time — by Period</div>
+    <div class="chart-wrap"><canvas id="chart-time"></canvas></div>
+    <p style="font-size:0.78rem;color:var(--muted);margin-top:10px">X-axis = reading number (1, 2, 3 …) in order of entry. Missing values shown as gaps.</p>
   </div>
 
   <div class="card">
-    <h3>Time series</h3>
-    <div id="timeSeries" class="chart"></div>
-    <p class="small">If timestamps count doesn’t match total values, index order is used[10].</p>
+    <div class="card-title">SBP Histogram — All Periods Combined (5 mmHg bins)</div>
+    <div class="chart-wrap"><canvas id="chart-hist"></canvas></div>
   </div>
+</div>
 
+<!-- ═══════════════════ EMR NOTE TAB ═══════════════════ -->
+<div id="tab-emr" class="content">
   <div class="card">
-    <h3>Histogram (all readings)</h3>
-    <div id="histogram" class="chart"></div>
-    <p class="small">Single combined distribution using Plotly histogram[10].</p>
+    <div class="card-title">EMR Paste Block</div>
+    <div class="copy-row">
+      <button class="btn btn-primary btn-sm" onclick="copyEMR()">📋 Copy to Clipboard</button>
+    </div>
+    <div class="emr-box" id="emr-text">No readings entered yet.</div>
+    <p class="copy-hint">Click anywhere in the box to select all, or use the copy button above.</p>
   </div>
+</div>
 
 <script>
-  // ----- Parsing with validation: integers 70–250 -----
-  function parseValidatedIntegers(raw, label, errEl) {
-    errEl.innerHTML = '';
-    const tokens = (raw || '').trim().split(/[\s,;]+/).filter(t => t.length > 0);
-    const values = [];
-    const errs = [];
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i];
-      // Strict integer token: optional +, digits only
-      if (!/^[+-]?\d+$/.test(t)) {
-        errs.push(`Token "${t}" is not an integer`);
-        continue;
-      }
-      const v = parseInt(t, 10);
-      if (!Number.isFinite(v)) {
-        errs.push(`Token "${t}" is not a valid number`);
-        continue;
-      }
-      if (v < 70 || v > 250) {
-        errs.push(`Value ${v} out of range (70–250)`);
-        continue;
-      }
-      values.push(v);
-    }
-    if (errs.length) {
-      errEl.innerHTML = errs.map(e => `<li>${e}</li>`).join('');
-    }
-    return values;
-  }
+// ════════════════════════════════════════════════
+//  DATA STORAGE
+// ════════════════════════════════════════════════
+const STORAGE_KEY = 'bp_log_v1';
+let readings = [];  // [{am, noon, pm}] — null = missing
 
-  // ----- Basic stats -----
-  function mean(arr){ return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : NaN; }
-  function minMax(arr){
-    if (!arr.length) return {min:NaN, max:NaN};
-    let mn = Infinity, mx = -Infinity;
-    for (const v of arr){ if (v<mn) mn=v; if (v>mx) mx=v; }
-    return {min:mn, max:mx};
-  }
-  function varSample(arr){
-    const n = arr.length; if (n<2) return NaN;
-    const m = mean(arr);
-    const ss = arr.reduce((acc,v)=>acc+(v-m)*(v-m),0);
-    return ss/(n-1);
-  }
-
-  // ----- Welch t-test with t CDF via incomplete beta -----
-  function welchT(a,b){
-    const n1=a.length, n2=b.length;
-    if (n1<2 || n2<2) return {t:NaN, df:NaN, p:NaN};
-    const m1=mean(a), m2=mean(b);
-    const s1=varSample(a), s2=varSample(b);
-    const se2 = s1/n1 + s2/n2;
-    if (!(se2>0)) return {t:NaN, df:NaN, p:NaN};
-    const t = (m1-m2)/Math.sqrt(se2);
-    const df = (se2*se2)/((s1*s1)/(n1*n1*(n1-1)) + (s2*s2)/(n2*n2*(n2-1)));
-    const p = twoSidedTP(Math.abs(t), df);
-    return {t, df, p};
-  }
-  function twoSidedTP(tAbs, df){
-    if (!(tAbs>=0) || !(df>0)) return NaN;
-    const x = df/(df+tAbs*tAbs);
-    const a=df/2, b=0.5;
-    const ib = regIncBeta(x,a,b);
-    const cdf = 1 - 0.5*ib;
-    return Math.min(1, Math.max(0, 2*(1-cdf)));
-  }
-  function regIncBeta(x,a,b){
-    if (x<=0) return 0; if (x>=1) return 1;
-    const bt = Math.exp(gammaln(a+b)-gammaln(a)-gammaln(b)+a*Math.log(x)+b*Math.log(1-x));
-    if (x < (a+1)/(a+b+2)) return bt*betacf(x,a,b)/a;
-    return 1 - bt*betacf(1-x,b,a)/b;
-  }
-  function betacf(x,a,b){
-    const MAXIT=200, EPS=3e-12, FPMIN=1e-300;
-    let qab=a+b, qap=a+1, qam=a-1, c=1, d=1-qab*x/qap;
-    if (Math.abs(d)<FPMIN) d=FPMIN; d=1/d;
-    let h=d;
-    for (let m=1; m<=MAXIT; m++){
-      const m2=2*m;
-      let aa = m*(b-m)*x/((qam+m2)*(a+m2));
-      d=1+aa*d; if (Math.abs(d)<FPMIN) d=FPMIN; d=1/d;
-      c=1+aa/c; if (Math.abs(c)<FPMIN) c=FPMIN;
-      h*=d*c;
-      aa = -(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
-      d=1+aa*d; if (Math.abs(d)<FPMIN) d=FPMIN; d=1/d;
-      c=1+aa/c; if (Math.abs(c)<FPMIN) c=FPMIN;
-      const del=d*c; h*=del;
-      if (Math.abs(del-1)<EPS) break;
-    }
-    return h;
-  }
-  function gammaln(z){
-    const p=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
-    if (z<0.5) return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-gammaln(1-z);
-    z-=1; let x=p; for (let i=1;i<p.length;i++) x+=p[i]/(z+i);
-    const t=z+7.5;
-    return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);
-  }
-
-  function bonferroni(p, m){ return Number.isFinite(p) ? Math.min(1, p*m) : NaN; }
-  function fmt(v,d=2){ return Number.isFinite(v) ? v.toFixed(d) : '—'; }
-
-  // ----- Rendering -----
-  function renderSummary(groups){
-    const rows = groups.map(g=>{
-      const {min,max}=minMax(g.data);
-      return `<tr><td>${g.name}</td><td>${g.data.length}</td><td>${fmt(min,0)}</td><td>${fmt(max,0)}</td><td>${fmt(mean(g.data),2)}</td></tr>`;
-    }).join('');
-    const all = groups.flatMap(g=>g.data);
-    const table = `
-      <table>
-        <thead><tr><th>Group</th><th>n</th><th>Min</th><th>Max</th><th>Mean</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr><th>Overall</th><th>${all.length}</th><th></th><th></th><th>${fmt(mean(all),2)}</th></tr></tfoot>
-      </table>`;
-    document.getElementById('summaryTable').innerHTML = table;
-  }
-
-  function renderTTests(groups){
-    const present = groups.filter(g=>g.data.length>=2);
-    if (present.length<2){
-      document.getElementById('ttestTable').innerHTML = '<p class="small warn">Insufficient data for pairwise tests (need ≥2 in each group compared).</p>';
-      return;
-    }
-    const pairs=[];
-    for (let i=0;i<present.length;i++){
-      for (let j=i+1;j<present.length;j++){
-        pairs.push([present[i], present[j]]);
-      }
-    }
-    const m = pairs.length;
-    const rows = pairs.map(([g1,g2])=>{
-      const {t,df,p}=welchT(g1.data, g2.data);
-      const padj = bonferroni(p, m);
-      const sig = Number.isFinite(padj) && padj < 0.05 ? '<span class="ok">Yes</span>' : 'No';
-      return `<tr><td>${g1.name} vs ${g2.name}</td><td>${fmt(t,3)}</td><td>${fmt(df,1)}</td><td>${fmt(p,4)}</td><td>${fmt(padj,4)}</td><td>${sig}</td></tr>`;
-    }).join('');
-    document.getElementById('ttestTable').innerHTML = `
-      <table>
-        <thead><tr><th>Comparison</th><th>t</th><th>df</th><th>p</th><th>p×m</th><th>Significant at α=0.05</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="6" class="small">Bonferroni: adjusted p = min(p×m,1); equivalently compare raw p to α/m[11][1].</td></tr></tfoot>
-      </table>`;
-  }
-
-  function renderBox(groups){
-    const traces = groups.filter(g=>g.data.length).map(g=>({
-      y:g.data, name:g.name, type:'box', boxpoints:'outliers'
-    }));
-    if (!traces.length){ Plotly.purge('boxPlot'); return; }
-    Plotly.newPlot('boxPlot', traces, {margin:{t:24,r:10,l:50,b:40}, yaxis:{title:'Systolic (mmHg)'}}, {displayModeBar:false});
-  }
-
-function renderHistogram(all){
-  const divId = 'histogram';
-  if (!all.length){ Plotly.purge(divId); return; }
-
-  // Compute fixed 10‑mmHg bin edges aligned to multiples of 10
-  const minVal = Math.min(...all);
-  const maxVal = Math.max(...all);
-  const start = Math.floor(minVal / 10) * 10;  // e.g., 111 -> 110
-  const end   = Math.ceil(maxVal / 10) * 10;   // e.g., 137 -> 140
-
-  const trace = {
-    x: all,
-    type: 'histogram',
-    xbins: { start, end, size: 10 },  // fixed 10‑mmHg buckets
-    marker: { color: '#64748b' }
-  };
-
-  const layout = {
-    margin: { t: 24, r: 10, l: 50, b: 40 },
-    xaxis: { title: 'Systolic (mmHg)' },
-    yaxis: { title: 'Count' },
-    bargap: 0.10  // ~10% space between bars
-  };
-
-  Plotly.newPlot(divId, [trace], layout, { displayModeBar: false });
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(readings)); } catch(e) {}
 }
 
-  function renderTimeSeries(groups){
-    const total = groups.reduce((s,g)=>s+g.data.length,0);
-    const times = (document.getElementById('txtTimestamps').value||'').trim().split(/[\s,;]+/).filter(s=>s.length);
-    const useTimes = times.length === total;
-    let idx=0, offset=0;
-    const traces = [];
-    for (const g of groups){
-      if (!g.data.length) continue;
-      const y=g.data;
-      const x = y.map((_,i)=> useTimes ? times[idx++] : offset + i + 1);
-      offset += useTimes ? 0 : y.length;
-      traces.push({x,y, mode:'lines+markers', type:'scatter', name:g.name});
-    }
-    if (!traces.length){ Plotly.purge('timeSeries'); return; }
-    Plotly.newPlot('timeSeries', traces, {margin:{t:24,r:10,l:50,b:40}, xaxis:{title: useTimes?'Time':'Index'}, yaxis:{title:'Systolic (mmHg)'}}, {displayModeBar:false});
+function load() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY);
+    if (d) readings = JSON.parse(d);
+  } catch(e) { readings = []; }
+}
+
+// ════════════════════════════════════════════════
+//  PARSING & PREVIEW
+// ════════════════════════════════════════════════
+function parseTokens(raw) {
+  // Split on any whitespace and/or commas; filter empties
+  return raw.trim().split(/[\s,]+/).filter(s => s.length > 0);
+}
+
+function classifyToken(s) {
+  const n = Number(s);
+  if (!Number.isInteger(n) || isNaN(n)) return { ok: false, value: null, msg: s + ' (not a number)' };
+  if (n < 90 || n > 220) return { ok: false, value: null, msg: s + ' (out of range)' };
+  return { ok: true, value: n };
+}
+
+function previewChips(period) {
+  const raw = document.getElementById('in-' + period).value;
+  const container = document.getElementById('chips-' + period);
+  const tokens = parseTokens(raw);
+  if (!tokens.length) { container.innerHTML = ''; return; }
+  container.innerHTML = tokens.map(t => {
+    const c = classifyToken(t);
+    return c.ok
+      ? `<span class="chip chip-ok">${c.value}</span>`
+      : `<span class="chip chip-bad">✕ ${t}</span>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════
+//  ADD (bulk)
+// ════════════════════════════════════════════════
+function addReadings() {
+  const rawAm   = document.getElementById('in-am').value;
+  const rawNoon = document.getElementById('in-noon').value;
+  const rawPm   = document.getElementById('in-pm').value;
+
+  const parseList = raw => parseTokens(raw).map(classifyToken);
+  const amList   = parseList(rawAm);
+  const noonList = parseList(rawNoon);
+  const pmList   = parseList(rawPm);
+
+  // Check there's at least some valid data
+  const anyValid = [...amList,...noonList,...pmList].some(c=>c.ok);
+  if (!anyValid && !amList.length && !noonList.length && !pmList.length) {
+    document.getElementById('entry-status').textContent = 'Nothing to add — enter at least one value.';
+    document.getElementById('entry-status').style.color = 'var(--danger)';
+    return;
   }
 
-  // ----- Wiring -----
-  const els = {
-    txtMorning: document.getElementById('txtMorning'),
-    txtAfternoon: document.getElementById('txtAfternoon'),
-    txtEvening: document.getElementById('txtEvening'),
-    errMorning: document.getElementById('errMorning'),
-    errAfternoon: document.getElementById('errAfternoon'),
-    errEvening: document.getElementById('errEvening'),
-    status: document.getElementById('status')
-  };
+  // Row count = longest valid list
+  const rowCount = Math.max(amList.length, noonList.length, pmList.length);
+  let added = 0, skipped = 0;
 
-  document.getElementById('btnSample').addEventListener('click', ()=>{
-    els.txtMorning.value = '126, 128 131 124 129 127';
-    els.txtAfternoon.value = '132 130, 129 133 128';
-    els.txtEvening.value = '120 122 118 125 121 119';
-    document.getElementById('txtTimestamps').value = '';
-    els.status.textContent = 'Sample loaded.';
-    // Clear previous errors
-    els.errMorning.innerHTML = els.errAfternoon.innerHTML = els.errEvening.innerHTML = '';
-  });
+  for (let i = 0; i < rowCount; i++) {
+    const am   = i < amList.length   ? amList[i]   : null;
+    const noon = i < noonList.length ? noonList[i] : null;
+    const pm   = i < pmList.length   ? pmList[i]   : null;
 
-  document.getElementById('btnAnalyze').addEventListener('click', ()=>{
-    els.status.textContent = '';
-    const morning = parseValidatedIntegers(els.txtMorning.value, 'Morning', els.errMorning);
-    const afternoon = parseValidatedIntegers(els.txtAfternoon.value, 'Afternoon', els.errAfternoon);
-    const evening = parseValidatedIntegers(els.txtEvening.value, 'Evening', els.errEvening);
+    const amV   = am   && am.ok   ? am.value   : null;
+    const noonV = noon && noon.ok ? noon.value : null;
+    const pmV   = pm   && pm.ok   ? pm.value   : null;
 
-    const groups = [
-      {name:'Morning', data: morning},
-      {name:'Afternoon', data: afternoon},
-      {name:'Evening', data: evening}
-    ];
-    const all = [...morning, ...afternoon, ...evening];
+    if (am   && !am.ok)   skipped++;
+    if (noon && !noon.ok) skipped++;
+    if (pm   && !pm.ok)   skipped++;
 
-    if (all.length === 0){
-      document.getElementById('summaryTable').innerHTML = '<p class="small warn">No valid values found (integers 70–250 required).</p>';
-      document.getElementById('ttestTable').innerHTML = '<p class="small warn">No data for testing.</p>';
-      Plotly.purge('boxPlot'); Plotly.purge('histogram'); Plotly.purge('timeSeries');
-      els.status.textContent = 'Please correct highlighted issues above.';
-      return;
+    if (amV !== null || noonV !== null || pmV !== null) {
+      readings.push({ am: amV, noon: noonV, pm: pmV });
+      added++;
     }
+  }
 
-    renderSummary(groups);
-    renderTTests(groups);
-    renderBox(groups);
-    renderHistogram(all);
-    renderTimeSeries(groups);
-    els.status.textContent = 'Analysis updated.';
+  save();
+
+  // Clear fields
+  ['am','noon','pm'].forEach(p => {
+    document.getElementById('in-' + p).value = '';
+    document.getElementById('chips-' + p).innerHTML = '';
   });
+
+  const status = document.getElementById('entry-status');
+  status.style.color = added ? 'var(--success)' : 'var(--danger)';
+  status.textContent = added
+    ? `✓ Added ${added} row${added>1?'s':''}` + (skipped ? ` · ${skipped} invalid value${skipped>1?'s':''} skipped` : '')
+    : `No valid rows added (${skipped} invalid value${skipped>1?'s':''} skipped)`;
+
+  setTimeout(() => { status.textContent = ''; }, 3000);
+  render();
+}
+
+function deleteRow(i) {
+  readings.splice(i, 1);
+  save();
+  render();
+}
+
+function clearAll() {
+  if (!readings.length) return;
+  if (!confirm('Delete all ' + readings.length + ' readings? This cannot be undone.')) return;
+  readings = [];
+  save();
+  render();
+}
+
+// ════════════════════════════════════════════════
+//  STATISTICS HELPERS
+// ════════════════════════════════════════════════
+function stats(arr) {
+  const a = arr.filter(v => v !== null && v !== undefined);
+  if (!a.length) return null;
+  const n = a.length;
+  const mean = a.reduce((s,v)=>s+v,0)/n;
+  const sd = Math.sqrt(a.reduce((s,v)=>s+(v-mean)**2,0)/Math.max(n-1,1));
+  return { n, mean, sd, min: Math.min(...a), max: Math.max(...a) };
+}
+
+// Lanczos lgamma
+function lgamma(x) {
+  const p = [0.99999999999980993,676.5203681218851,-1259.1392167224028,
+             771.32342877765313,-176.61502916214059,12.507343278686905,
+             -0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI/Math.sin(Math.PI*x)) - lgamma(1-x);
+  x -= 1;
+  let a = p[0], t = x + 7.5;
+  for (let i=1;i<9;i++) a += p[i]/(x+i);
+  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
+}
+
+// Regularized incomplete beta via continued fraction (Numerical Recipes)
+function betacf(a,b,x) {
+  const MAXIT=200,EPS=3e-7,FPMIN=1e-30;
+  const qab=a+b,qap=a+1,qam=a-1;
+  let c=1,d=1-qab*x/qap;
+  if(Math.abs(d)<FPMIN)d=FPMIN; d=1/d; let h=d;
+  for(let m=1;m<=MAXIT;m++){
+    const m2=2*m;
+    let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d; if(Math.abs(d)<FPMIN)d=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN;
+    d=1/d; h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d; if(Math.abs(d)<FPMIN)d=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN;
+    d=1/d; const del=d*c; h*=del;
+    if(Math.abs(del-1)<EPS)break;
+  }
+  return h;
+}
+
+function betai(a,b,x) {
+  if(x<0||x>1)return 0;
+  if(x===0)return 0; if(x===1)return 1;
+  const lbet=lgamma(a)+lgamma(b)-lgamma(a+b);
+  const front=Math.exp(Math.log(x)*a+Math.log(1-x)*b-lbet)/a;
+  if(x<(a+1)/(a+b+2)) return front*betacf(a,b,x);
+  return 1-Math.exp(Math.log(1-x)*b+Math.log(x)*a-lbet)/b*betacf(b,a,1-x);
+}
+
+// Two-tailed p-value from t distribution
+function tPValue(t,df) {
+  if(!isFinite(t)||!isFinite(df)||df<=0)return 1;
+  const x=df/(df+t*t);
+  return betai(df/2,0.5,x);
+}
+
+// Welch's t-test — two arrays (null values ignored via stats())
+function welchT(arr1, arr2) {
+  const s1=stats(arr1), s2=stats(arr2);
+  if(!s1||!s2||s1.n<2||s2.n<2)return null;
+  const se1=s1.sd**2/s1.n, se2=s2.sd**2/s2.n;
+  const se=Math.sqrt(se1+se2);
+  if(se===0)return{t:0,p:1,df:0};
+  const t=(s1.mean-s2.mean)/se;
+  const df=(se1+se2)**2/(se1**2/(s1.n-1)+se2**2/(s2.n-1));
+  const p=tPValue(Math.abs(t),df);
+  return{t,p,df};
+}
+
+// t critical value via bisection (for CI)
+function tCritical(alpha2, df) {
+  // find t such that tPValue(t,df)=alpha (two-tailed)
+  let lo=0,hi=10;
+  for(let i=0;i<60;i++){
+    const mid=(lo+hi)/2;
+    if(tPValue(mid,df)>alpha2) lo=mid; else hi=mid;
+  }
+  return (lo+hi)/2;
+}
+
+// ════════════════════════════════════════════════
+//  RENDER FUNCTIONS
+// ════════════════════════════════════════════════
+function fmt(v,d=1){ return v===null?'—':v.toFixed(d); }
+
+function renderTable() {
+  const tbody = document.getElementById('readings-body');
+  if (!readings.length) {
+    tbody.innerHTML='<tr><td colspan="5"><div class="empty-state">No readings yet — add your first one above.</div></td></tr>';
+    document.getElementById('row-count').textContent='';
+    return;
+  }
+  tbody.innerHTML = readings.map((r,i)=>`
+    <tr>
+      <td class="mono" style="color:var(--muted)">${i+1}</td>
+      <td class="mono am-val">${r.am ?? '—'}</td>
+      <td class="mono noon-val">${r.noon ?? '—'}</td>
+      <td class="mono pm-val">${r.pm ?? '—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteRow(${i})">✕</button></td>
+    </tr>`).join('');
+  const total = readings.reduce((s,r)=>{
+    if(r.am!==null)s++; if(r.noon!==null)s++; if(r.pm!==null)s++; return s;
+  },0);
+  document.getElementById('row-count').textContent =
+    `${readings.length} rows · ${total} total readings`;
+}
+
+function renderStats() {
+  const amArr   = readings.map(r=>r.am);
+  const noonArr = readings.map(r=>r.noon);
+  const pmArr   = readings.map(r=>r.pm);
+  const sAm=stats(amArr), sNoon=stats(noonArr), sPm=stats(pmArr);
+
+  const grid = document.getElementById('stat-grid');
+  if(!sAm&&!sNoon&&!sPm){
+    grid.innerHTML='<div class="empty-state" style="grid-column:1/-1">No data yet.</div>';
+    document.getElementById('test-results').innerHTML='<div class="empty-state">No data yet.</div>';
+    document.getElementById('pct-above').innerHTML='<div class="empty-state">No data yet.</div>';
+    document.getElementById('research-stats').innerHTML='<div class="empty-state">No data yet.</div>';
+    return;
+  }
+
+  const ALPHA = 0.05/3;
+
+  function statCard(label, s, color) {
+    if(!s) return `<div class="stat-card" style="border-color:${color}22">
+      <h3><span class="dot" style="background:${color}"></span>${label}</h3>
+      <p style="color:var(--muted);font-size:0.85rem">No readings for this period.</p></div>`;
+    return `<div class="stat-card" style="border-color:${color}55">
+      <h3><span class="dot" style="background:${color}"></span>${label} <span style="font-weight:400;color:var(--muted)">(n=${s.n})</span></h3>
+      <div class="row"><span class="lbl">Mean</span><span class="val" style="color:${color}">${fmt(s.mean)} mmHg</span></div>
+      <div class="row"><span class="lbl">Min</span><span class="val">${s.min}</span></div>
+      <div class="row"><span class="lbl">Max</span><span class="val">${s.max}</span></div>
+      <div class="row"><span class="lbl">Std Dev</span><span class="val">${fmt(s.sd)}</span></div>
+    </div>`;
+  }
+
+  grid.innerHTML =
+    statCard('Morning',   sAm,   'var(--am)') +
+    statCard('Afternoon', sNoon, 'var(--noon)') +
+    statCard('Evening',   sPm,   'var(--pm)');
+
+  // Pairwise t-tests
+  const pairs = [
+    ['Morning',   amArr,   'Afternoon', noonArr],
+    ['Morning',   amArr,   'Evening',   pmArr],
+    ['Afternoon', noonArr, 'Evening',   pmArr],
+  ];
+
+  const testEl = document.getElementById('test-results');
+  testEl.innerHTML = pairs.map(([l1,a1,l2,a2])=>{
+    const res = welchT(a1,a2);
+    if(!res) return `<div class="test-row">
+      <span class="test-label">${l1} vs ${l2}</span>
+      <span class="test-vals">Insufficient data</span>
+      <span class="badge badge-na">N/A</span></div>`;
+    const sig = res.p < ALPHA;
+    const badge = sig
+      ? `<span class="badge badge-sig">Significant</span>`
+      : `<span class="badge badge-ns">No Difference</span>`;
+    return `<div class="test-row">
+      <span class="test-label">${l1} vs ${l2}</span>
+      <span class="test-vals">t=${fmt(res.t,3)}, df=${fmt(res.df,1)}, p=${res.p<0.001?'<0.001':fmt(res.p,4)}</span>
+      ${badge}</div>`;
+  }).join('');
+
+  // Pct above 140
+  const all = [...amArr,...noonArr,...pmArr].filter(v=>v!==null);
+  if(all.length) {
+    const above = all.filter(v=>v>=140).length;
+    const pct = above/all.length*100;
+    document.getElementById('pct-above').innerHTML=`
+      <div style="margin-bottom:10px">
+        <div class="pct-row">
+          <span style="font-size:0.85rem;width:140px">≥ 140 mmHg</span>
+          <div class="pct-bar-bg"><div class="pct-bar-fg" style="width:${pct}%;background:${pct>60?'var(--danger)':pct>40?'var(--warn)':'var(--success)'}"></div></div>
+          <span class="mono" style="width:60px;text-align:right">${above}/${all.length}</span>
+          <span class="mono" style="width:50px;text-align:right;color:var(--muted)">${fmt(pct)}%</span>
+        </div>
+        <div class="pct-row">
+          <span style="font-size:0.85rem;width:140px">&lt; 140 mmHg</span>
+          <div class="pct-bar-bg"><div class="pct-bar-fg" style="width:${100-pct}%;background:var(--success)"></div></div>
+          <span class="mono" style="width:60px;text-align:right">${all.length-above}/${all.length}</span>
+          <span class="mono" style="width:50px;text-align:right;color:var(--muted)">${fmt(100-pct)}%</span>
+        </div>
+      </div>`;
+  } else {
+    document.getElementById('pct-above').innerHTML='<div class="empty-state">No data.</div>';
+  }
+
+  // Research stats
+  const resEl = document.getElementById('research-stats');
+  if(all.length >= 2) {
+    const sAll = stats(all);
+    const tc = tCritical(0.05, sAll.n-1);
+    const se = sAll.sd/Math.sqrt(sAll.n);
+    const lo = sAll.mean - tc*se;
+    const hi = sAll.mean + tc*se;
+    resEl.innerHTML=`
+      <div class="research-box">
+        <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:4px">Overall Mean SBP</div>
+            <div class="big-num">${fmt(sAll.mean)}</div>
+            <div class="ci">95% CI: ${fmt(lo,1)} – ${fmt(hi,1)} mmHg</div>
+          </div>
+          <div style="font-size:0.82rem;color:var(--muted);line-height:1.6;margin-bottom:4px">
+            ±${fmt(tc*se,2)} mmHg &nbsp;|&nbsp; t* = ${fmt(tc,3)} (df=${sAll.n-1})
+          </div>
+        </div>
+        <div class="research-meta">
+          <div class="item"><div class="v">${sAll.n}</div><div class="l">N readings</div></div>
+          <div class="item"><div class="v">${fmt(sAll.sd)}</div><div class="l">Std Dev (mmHg)</div></div>
+          <div class="item"><div class="v">${sAll.min}</div><div class="l">Overall Min</div></div>
+          <div class="item"><div class="v">${sAll.max}</div><div class="l">Overall Max</div></div>
+        </div>
+      </div>`;
+  } else {
+    resEl.innerHTML='<div class="empty-state">Need at least 2 readings.</div>';
+  }
+}
+
+// Chart references
+let chartTime=null, chartHist=null;
+
+function renderCharts() {
+  const amArr   = readings.map(r=>r.am);
+  const noonArr = readings.map(r=>r.noon);
+  const pmArr   = readings.map(r=>r.pm);
+  const n = readings.length;
+
+  // Time series
+  const labels = Array.from({length:n},(_,i)=>i+1);
+  if(chartTime) chartTime.destroy();
+  chartTime = new Chart(document.getElementById('chart-time'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'Morning',   data:amArr,   borderColor:'#2563eb',backgroundColor:'#2563eb22',
+         pointRadius:4,pointHoverRadius:6,borderWidth:2,tension:0.3,spanGaps:false},
+        {label:'Afternoon', data:noonArr, borderColor:'#d97706',backgroundColor:'#d9770622',
+         pointRadius:4,pointHoverRadius:6,borderWidth:2,tension:0.3,spanGaps:false},
+        {label:'Evening',   data:pmArr,   borderColor:'#7c3aed',backgroundColor:'#7c3aed22',
+         pointRadius:4,pointHoverRadius:6,borderWidth:2,tension:0.3,spanGaps:false},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{position:'top'},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y ?? '—'} mmHg`}},
+        annotation: {}
+      },
+      scales:{
+        x:{title:{display:true,text:'Reading #',color:'#64748b'}},
+        y:{title:{display:true,text:'SBP (mmHg)',color:'#64748b'},
+           suggestedMin:90, suggestedMax:220,
+           grid:{color:'#e2e8f0'}}
+      }
+    }
+  });
+
+  // Histogram
+  const all = [...amArr,...noonArr,...pmArr].filter(v=>v!==null);
+  const BINS=[]; const BIN_W=5;
+  const minB=85, maxB=225;
+  for(let b=minB;b<maxB;b+=BIN_W) BINS.push(b);
+  const counts=BINS.map(b=>all.filter(v=>v>=b&&v<b+BIN_W).length);
+  const histLabels=BINS.map(b=>`${b}–${b+BIN_W}`);
+
+  if(chartHist) chartHist.destroy();
+  chartHist = new Chart(document.getElementById('chart-hist'),{
+    type:'bar',
+    data:{
+      labels:histLabels,
+      datasets:[{
+        label:'Count',data:counts,
+        backgroundColor:counts.map((_,i)=>{
+          const mid=BINS[i]+BIN_W/2;
+          return mid>=140?'#dc262666':'#0d8f8066';
+        }),
+        borderColor:counts.map((_,i)=>BINS[i]+BIN_W/2>=140?'#dc2626':'#0d8f80'),
+        borderWidth:1.5,borderRadius:3
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>`${ctx.parsed.y} reading${ctx.parsed.y!==1?'s':''}`}}},
+      scales:{
+        x:{title:{display:true,text:'SBP (mmHg)',color:'#64748b'},
+           ticks:{maxRotation:45,font:{size:11}}},
+        y:{title:{display:true,text:'Count',color:'#64748b'},
+           ticks:{stepSize:1},grid:{color:'#e2e8f0'}}
+      }
+    }
+  });
+}
+
+function renderEMR() {
+  const amArr   = readings.map(r=>r.am);
+  const noonArr = readings.map(r=>r.noon);
+  const pmArr   = readings.map(r=>r.pm);
+  const all=[...amArr,...noonArr,...pmArr].filter(v=>v!==null);
+  const sAm=stats(amArr),sNoon=stats(noonArr),sPm=stats(pmArr),sAll=stats(all);
+  const el=document.getElementById('emr-text');
+  if(!sAll){el.textContent='No readings entered yet.';return;}
+
+  const parts=[];
+  if(sAm)   parts.push(`Morning SBP: Range ${sAm.min}–${sAm.max}, mean ${fmt(sAm.mean)} mmHg (n=${sAm.n}).`);
+  if(sNoon) parts.push(`Afternoon SBP: Range ${sNoon.min}–${sNoon.max}, mean ${fmt(sNoon.mean)} mmHg (n=${sNoon.n}).`);
+  if(sPm)   parts.push(`Evening SBP: Range ${sPm.min}–${sPm.max}, mean ${fmt(sPm.mean)} mmHg (n=${sPm.n}).`);
+  parts.push(`Overall average SBP: ${fmt(sAll.mean)} mmHg across ${sAll.n} total readings.`);
+
+  const above=all.filter(v=>v>=140).length;
+  parts.push(`${above} of ${sAll.n} readings (${fmt(above/sAll.n*100)}%) were ≥140 mmHg.`);
+
+  el.textContent=parts.join('  ');
+}
+
+function render() {
+  renderTable();
+  renderStats();
+  renderCharts();
+  renderEMR();
+}
+
+// ════════════════════════════════════════════════
+//  TAB SWITCHING
+// ════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const names=['entry','stats','charts','emr'];
+    t.classList.toggle('active', names[i]===name);
+  });
+  document.querySelectorAll('.content').forEach(c=>{
+    c.classList.toggle('active', c.id==='tab-'+name);
+  });
+  if(name==='charts') setTimeout(()=>renderCharts(),50);
+}
+
+// ════════════════════════════════════════════════
+//  COPY EMR
+// ════════════════════════════════════════════════
+function copyEMR() {
+  const text = document.getElementById('emr-text').textContent;
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(text).then(()=>{
+      const btn=document.querySelector('.copy-row .btn');
+      const orig=btn.textContent;
+      btn.textContent='✓ Copied!';
+      btn.style.background='var(--success)';
+      setTimeout(()=>{btn.textContent=orig;btn.style.background='';},1800);
+    });
+  } else {
+    const sel=window.getSelection(), r=document.createRange();
+    r.selectNodeContents(document.getElementById('emr-text'));
+    sel.removeAllRanges(); sel.addRange(r);
+    document.execCommand('copy');
+  }
+}
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+load();
+render();
 </script>
 </body>
 </html>
