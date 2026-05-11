@@ -862,16 +862,14 @@ function renderEMR() {
   const el=document.getElementById('emr-text');
   if(!sAll){el.textContent='No readings entered yet.';return;}
 
+  const above=all.filter(v=>v>=140).length;
   const parts=[];
   if(sAm)   parts.push(`Morning SBP: Range ${sAm.min}–${sAm.max}, mean ${fmt(sAm.mean)} mmHg (n=${sAm.n}).`);
   if(sNoon) parts.push(`Afternoon SBP: Range ${sNoon.min}–${sNoon.max}, mean ${fmt(sNoon.mean)} mmHg (n=${sNoon.n}).`);
   if(sPm)   parts.push(`Evening SBP: Range ${sPm.min}–${sPm.max}, mean ${fmt(sPm.mean)} mmHg (n=${sPm.n}).`);
-  parts.push(`Overall average SBP: ${fmt(sAll.mean)} mmHg across ${sAll.n} total readings.`);
+  parts.push(`Overall average SBP: ${fmt(sAll.mean)} mmHg across ${sAll.n} total readings.  ${above} of ${sAll.n} readings (${fmt(above/sAll.n*100)}%) were ≥140 mmHg.`);
 
-  const above=all.filter(v=>v>=140).length;
-  parts.push(`${above} of ${sAll.n} readings (${fmt(above/sAll.n*100)}%) were ≥140 mmHg.`);
-
-  el.textContent=parts.join('  ');
+  el.textContent=parts.join('\n');
 }
 
 function render() {
