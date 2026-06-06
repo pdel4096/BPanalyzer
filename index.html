@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@sgratzl/chartjs-chart-boxplot@4"></script>
 <style>
   :root {
     --navy: #1a2e44;
@@ -411,6 +412,12 @@
     <div class="card-title">SBP Histogram — All Periods Combined (5 mmHg bins)</div>
     <div class="chart-wrap"><canvas id="chart-hist"></canvas></div>
   </div>
+
+  <div class="card">
+    <div class="card-title">SBP Box &amp; Whiskers — by Time of Day</div>
+    <div class="chart-wrap"><canvas id="chart-box"></canvas></div>
+    <p style="font-size:0.78rem;color:var(--muted);margin-top:10px">Box = IQR (25th–75th percentile). Line = median. Whiskers extend to min/max within 1.5× IQR. Dots = outliers beyond whiskers.</p>
+  </div>
 </div>
 
 <!-- ═══════════════════ EMR NOTE TAB ═══════════════════ -->
@@ -418,10 +425,19 @@
   <div class="card">
     <div class="card-title">EMR Paste Block</div>
     <div class="copy-row">
-      <button class="btn btn-primary btn-sm" onclick="copyEMR()">📋 Copy to Clipboard</button>
+      <button class="btn btn-primary btn-sm" onclick="copyRich('emr-text')">📋 Copy to Clipboard</button>
     </div>
     <div class="emr-box" id="emr-text">No readings entered yet.</div>
-    <p class="copy-hint">Click anywhere in the box to select all, or use the copy button above.</p>
+    <p class="copy-hint">Copies as formatted text (RTF) with bold headings and line breaks for Epic.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Patient Message</div>
+    <div class="copy-row">
+      <button class="btn btn-primary btn-sm" onclick="copyRich('patient-msg')">📋 Copy to Clipboard</button>
+    </div>
+    <div class="emr-box" id="patient-msg" style="white-space:normal;line-height:1.8">No readings entered yet.</div>
+    <p class="copy-hint">Copies as formatted text (RTF) for Epic InBasket or MyChart message.</p>
   </div>
 </div>
 
@@ -755,7 +771,7 @@ function renderStats() {
         <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
           <div>
             <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:4px">Overall Mean SBP</div>
-            <div class="big-num">${fmt(sAll.mean)}</div>
+            <div class="big-num" style="color:${sAll.mean>=140?'var(--danger)':'var(--success)'}">${fmt(sAll.mean)}</div>
             <div class="ci">95% CI: ${fmt(lo,1)} – ${fmt(hi,1)} mmHg</div>
           </div>
           <div style="font-size:0.82rem;color:var(--muted);line-height:1.6;margin-bottom:4px">
@@ -775,7 +791,7 @@ function renderStats() {
 }
 
 // Chart references
-let chartTime=null, chartHist=null;
+let chartTime=null, chartHist=null, chartBox=null;
 
 function renderCharts() {
   const amArr   = readings.map(r=>r.am);
@@ -851,6 +867,53 @@ function renderCharts() {
       }
     }
   });
+
+  // Box & Whiskers
+  const amValid   = amArr.filter(v=>v!==null);
+  const noonValid = noonArr.filter(v=>v!==null);
+  const pmValid   = pmArr.filter(v=>v!==null);
+
+  if(chartBox) chartBox.destroy();
+  chartBox = new Chart(document.getElementById('chart-box'),{
+    type:'boxplot',
+    data:{
+      labels:['Morning','Afternoon','Evening'],
+      datasets:[{
+        label:'SBP (mmHg)',
+        data:[amValid, noonValid, pmValid],
+        backgroundColor:['#2563eb22','#d9770622','#7c3aed22'],
+        borderColor:['#2563eb','#d97706','#7c3aed'],
+        borderWidth:2,
+        outlierBackgroundColor:['#2563eb','#d97706','#7c3aed'],
+        outlierRadius:4,
+        medianColor:'#1a2e44',
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{
+          label:ctx=>{
+            const v=ctx.parsed;
+            if(!v||v.min===undefined)return 'No data';
+            return [
+              `Min: ${v.min}`,
+              `Q1: ${v.q1}`,
+              `Median: ${v.median}`,
+              `Q3: ${v.q3}`,
+              `Max: ${v.max}`
+            ];
+          }
+        }}
+      },
+      scales:{
+        y:{title:{display:true,text:'SBP (mmHg)',color:'#64748b'},
+           suggestedMin:90, suggestedMax:220,
+           grid:{color:'#e2e8f0'}}
+      }
+    }
+  });
 }
 
 function renderEMR() {
@@ -860,16 +923,88 @@ function renderEMR() {
   const all=[...amArr,...noonArr,...pmArr].filter(v=>v!==null);
   const sAm=stats(amArr),sNoon=stats(noonArr),sPm=stats(pmArr),sAll=stats(all);
   const el=document.getElementById('emr-text');
-  if(!sAll){el.textContent='No readings entered yet.';return;}
+  if(!sAll){el.innerHTML='No readings entered yet.';return;}
 
   const above=all.filter(v=>v>=140).length;
   const parts=[];
-  if(sAm)   parts.push(`Morning SBP: Range ${sAm.min}–${sAm.max}, mean ${fmt(sAm.mean)} mmHg (n=${sAm.n}).`);
-  if(sNoon) parts.push(`Afternoon SBP: Range ${sNoon.min}–${sNoon.max}, mean ${fmt(sNoon.mean)} mmHg (n=${sNoon.n}).`);
-  if(sPm)   parts.push(`Evening SBP: Range ${sPm.min}–${sPm.max}, mean ${fmt(sPm.mean)} mmHg (n=${sPm.n}).`);
-  parts.push(`Overall average SBP: ${fmt(sAll.mean)} mmHg across ${sAll.n} total readings.  ${above} of ${sAll.n} readings (${fmt(above/sAll.n*100)}%) were ≥140 mmHg.`);
+  if(sAm)   parts.push(`<b>Morning SBP:</b> Range ${sAm.min}–${sAm.max}, mean ${fmt(sAm.mean)} mmHg (n=${sAm.n}).`);
+  if(sNoon) parts.push(`<b>Afternoon SBP:</b> Range ${sNoon.min}–${sNoon.max}, mean ${fmt(sNoon.mean)} mmHg (n=${sNoon.n}).`);
+  if(sPm)   parts.push(`<b>Evening SBP:</b> Range ${sPm.min}–${sPm.max}, mean ${fmt(sPm.mean)} mmHg (n=${sPm.n}).`);
+  parts.push(`<b>Overall average SBP:</b> ${fmt(sAll.mean)} mmHg across ${sAll.n} total readings. ${above} of ${sAll.n} readings (${fmt(above/sAll.n*100)}%) were ≥140 mmHg.`);
 
-  el.textContent=parts.join('\n');
+  el.innerHTML=parts.join('<br>');
+}
+
+function renderPatientMsg() {
+  const amArr   = readings.map(r=>r.am);
+  const noonArr = readings.map(r=>r.noon);
+  const pmArr   = readings.map(r=>r.pm);
+  const all=[...amArr,...noonArr,...pmArr].filter(v=>v!==null);
+  const sAm=stats(amArr),sNoon=stats(noonArr),sPm=stats(pmArr),sAll=stats(all);
+  const el=document.getElementById('patient-msg');
+  if(!sAll){el.innerHTML='No readings entered yet.';return;}
+
+  const r0 = v => Math.round(v);
+
+  // Build the list of time-of-day summaries
+  const bullets=[];
+  if(sAm)   bullets.push(`<u>for the morning</u>: ${r0(sAm.mean)} (range ${sAm.min}–${sAm.max})`);
+  if(sNoon) bullets.push(`<u>for lunchtime</u>: ${r0(sNoon.mean)} (range ${sNoon.min}–${sNoon.max})`);
+  if(sPm)   bullets.push(`<u>for evening</u>: ${r0(sPm.mean)} (range ${sPm.min}–${sPm.max})`);
+
+  const overallMean = r0(sAll.mean);
+  const atGoal = overallMean < 140;
+  const overallColor = atGoal ? '#059669' : '#dc2626';
+  const overallSpan = `<b style="color:${overallColor}">${overallMean}</b>`;
+
+  const goalLine = atGoal
+    ? `Since your overall average is under 140, your blood pressure is at goal. Great job!`
+    : `Since your overall average is over 140, your blood pressure is not quite at goal yet.`;
+
+  // Build the time-of-day comparison prose
+  let comparisonProse = '';
+  const periods = [];
+  if(sAm)   periods.push({label:'morning',   arr:amArr,  s:sAm});
+  if(sNoon) periods.push({label:'lunchtime', arr:noonArr,s:sNoon});
+  if(sPm)   periods.push({label:'evening',   arr:pmArr,  s:sPm});
+
+  if(periods.length >= 2) {
+    const ALPHA = 0.05/3;
+    const sigPairs=[];
+    const nsPairs=[];
+    for(let i=0;i<periods.length;i++){
+      for(let j=i+1;j<periods.length;j++){
+        const res = welchT(periods[i].arr, periods[j].arr);
+        if(res && res.p < ALPHA){
+          const higher = periods[i].s.mean > periods[j].s.mean ? periods[i] : periods[j];
+          const lower  = periods[i].s.mean > periods[j].s.mean ? periods[j] : periods[i];
+          sigPairs.push({higher, lower});
+        } else {
+          nsPairs.push([periods[i], periods[j]]);
+        }
+      }
+    }
+
+    if(sigPairs.length === 0){
+      comparisonProse = `<br><br>Looking at the pattern, there was no meaningful difference between the times of day you checked. Your blood pressure was fairly steady throughout the day.`;
+    } else {
+      const parts = sigPairs.map(p =>
+        `your ${p.higher.label} readings (average ${r0(p.higher.s.mean)}) were noticeably higher than your ${p.lower.label} readings (average ${r0(p.lower.s.mean)})`
+      );
+      comparisonProse = `<br><br>Looking at the pattern, ${parts.join(', and ')}. This is a real difference, not just random variation.`;
+    }
+  } else if(periods.length === 1) {
+    comparisonProse = `<br><br>Since you only checked at one time of day, I can't compare morning versus evening patterns, but the readings you gave me are still very helpful.`;
+  }
+
+  const bulletHTML = bullets.map(b => `&bull; ${b}`).join('<br>');
+
+  el.innerHTML =
+    `Thank you for going to the trouble of checking your blood pressure at home. I realize it was a lot of work, but I find it very valuable. Based on the readings you gave me, your average systolic (top number) readings were:` +
+    `<br><br>${bulletHTML}` +
+    `<br><b>&bull; overall average: ${overallSpan}</b>` +
+    `<br><br>${goalLine}` +
+    comparisonProse;
 }
 
 function render() {
@@ -877,6 +1012,7 @@ function render() {
   renderStats();
   renderCharts();
   renderEMR();
+  renderPatientMsg();
 }
 
 // ════════════════════════════════════════════════
@@ -894,23 +1030,34 @@ function switchTab(name) {
 }
 
 // ════════════════════════════════════════════════
-//  COPY EMR
+//  COPY AS RICH TEXT
 // ════════════════════════════════════════════════
-function copyEMR() {
-  const text = document.getElementById('emr-text').textContent;
-  if(navigator.clipboard){
-    navigator.clipboard.writeText(text).then(()=>{
-      const btn=document.querySelector('.copy-row .btn');
-      const orig=btn.textContent;
-      btn.textContent='✓ Copied!';
-      btn.style.background='var(--success)';
-      setTimeout(()=>{btn.textContent=orig;btn.style.background='';},1800);
+function copyRich(elementId) {
+  const el = document.getElementById(elementId);
+  const html = el.innerHTML;
+  const plain = el.innerText;
+
+  // Try Clipboard API with HTML MIME type for RTF paste
+  if(navigator.clipboard && window.ClipboardItem) {
+    navigator.clipboard.write([
+      new ClipboardItem({
+        'text/html': new Blob([html], {type: 'text/html'}),
+        'text/plain': new Blob([plain], {type: 'text/plain'})
+      })
+    ]).then(()=>{
+      const btn = el.closest('.card').querySelector('.copy-row .btn');
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copied!';
+      btn.style.background = 'var(--success)';
+      setTimeout(()=>{ btn.textContent = orig; btn.style.background = ''; }, 1800);
     });
   } else {
-    const sel=window.getSelection(), r=document.createRange();
-    r.selectNodeContents(document.getElementById('emr-text'));
+    // Fallback: select and copy (preserves formatting in most browsers)
+    const sel = window.getSelection(), r = document.createRange();
+    r.selectNodeContents(el);
     sel.removeAllRanges(); sel.addRange(r);
     document.execCommand('copy');
+    sel.removeAllRanges();
   }
 }
 
